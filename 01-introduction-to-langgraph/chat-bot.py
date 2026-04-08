@@ -57,7 +57,8 @@ Rules:
             analysis = structured_llm.invoke([
                 SystemMessage(content=system_message),
                 HumanMessage(content=last_message)
-            ]) 
+            ],
+            temperature=0.0) # Use deterministic output for structured data extraction
         except Exception as e:
             print("Error during LLM invocation:", e)
             last_message = f"""
