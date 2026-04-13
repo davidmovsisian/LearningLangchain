@@ -1,12 +1,15 @@
 import operator
 from typing import Annotated, List, TypedDict, Literal
 from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_core.messages import BaseMessage, SystemMessage, HumanMessage, add_messages
+from langchain_core.messages import BaseMessage, SystemMessage, HumanMessage
 from langchain_core.tools import tool
-from langgraph.graph import StateGraph, END
+from langgraph.graph import StateGraph, END, add_messages
 from langgraph.prebuilt import ToolNode, tools_condition
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import BaseModel, Field
+from pathlib import Path
+
+img_path = Path(__file__).resolve().parent / "wellness.png"
 
 class RouteSchema(BaseModel):
     """Decide which specialist to send the user to based on their request."""
@@ -113,7 +116,7 @@ def coordinator(state: WellnessState) -> WellnessState:
     }
 
 #graph construction
-graph = StateGraph[WellnessState]()
+graph = StateGraph(WellnessState)
 
 graph.add_node("coordinator", coordinator)
 graph.add_node("fitness", fitness_coach)
@@ -160,50 +163,52 @@ app = graph.compile(
     interrupt_before=["human_review"]
 )
 
-config = {"configurable": {"thread_id": "wellness_session_1"}}
-initial_input = WellnessState(
-    {
-        "messages": [HumanMessage(content="I want to improve my fitness.I'm 70kg and 1.75m tall. " \
-        "Also need advice on recovery. I only sleep 5 hours a night.")],
-        "user_info": {"age": 30, "activity_level": "low", "goal": "gain strength"},
-        "visited_nodes": [],
-    }
-)
+app.get_graph().draw_mermaid_png(output_file_path = img_path)
 
-inputs = initial_input 
+# config = {"configurable": {"thread_id": "wellness_session_1"}}
+# initial_input = WellnessState(
+#     {
+#         "messages": [HumanMessage(content="I want to improve my fitness.I'm 70kg and 1.75m tall. " \
+#         "Also need advice on recovery. I only sleep 5 hours a night.")],
+#         "user_info": {"age": 30, "activity_level": "low", "goal": "gain strength"},
+#         "visited_nodes": [],
+#     }
+# )
 
-while True:
-    # Run the graph until it finishes or hits an interrupt
-    for event in app.stream(inputs, config):
-        for node, values in event.items():
-            print(f"\n--- Finished Node: {node} ---")
+# inputs = initial_input 
+
+# while True:
+#     # Run the graph until it finishes or hits an interrupt
+#     for event in app.stream(inputs, config):
+#         for node, values in event.items():
+#             print(f"\n--- Finished Node: {node} ---")
     
-    # 2. Check the state after the stream finishes
-    snapshot = app.get_state(config)
+#     # 2. Check the state after the stream finishes
+#     snapshot = app.get_state(config)
     
-    # If snapshot.next is not empty, the graph is paused at a node
-    if snapshot.next:
-        current_node = snapshot.next[0]
-        print(f"\n[INTERRUPT] The graph is paused at: {current_node}")
+#     # If snapshot.next is not empty, the graph is paused at a node
+#     if snapshot.next:
+#         current_node = snapshot.next[0]
+#         print(f"\n[INTERRUPT] The graph is paused at: {current_node}")
         
-        if current_node == "human_review":
-            print("Action Required: A human specialist must review the safety of this plan.")
-            user_approval = input("Type 'proceed' to clear this user for advice, or 'stop': ")
+#         if current_node == "human_review":
+#             print("Action Required: A human specialist must review the safety of this plan.")
+#             user_approval = input("Type 'proceed' to clear this user for advice, or 'stop': ")
             
-            if user_approval.lower() == "proceed":
-                # 3. To resume, we update the state to show a human has looked at it
-                app.update_state(
-                    config, 
-                    {"messages": [HumanMessage(content="Human Review: Safety check passed.")]}, 
-                    as_node="human_review"
-                )
-                # Set inputs to None so the graph continues from where it left off
-                inputs = None 
-                continue 
-            else:
-                print("Session terminated by human.")
-                break
-    else:
-        # If snapshot.next is empty, the graph reached END
-        print("\n--- Graph reached END ---")
-        break
+#             if user_approval.lower() == "proceed":
+#                 # 3. To resume, we update the state to show a human has looked at it
+#                 app.update_state(
+#                     config, 
+#                     {"messages": [HumanMessage(content="Human Review: Safety check passed.")]}, 
+#                     as_node="human_review"
+#                 )
+#                 # Set inputs to None so the graph continues from where it left off
+#                 inputs = None 
+#                 continue 
+#             else:
+#                 print("Session terminated by human.")
+#                 break
+#     else:
+#         # If snapshot.next is empty, the graph reached END
+#         print("\n--- Graph reached END ---")
+#         break
