@@ -123,9 +123,9 @@ graph.add_node("fitness", fitness_coach)
 graph.add_node("nutrition", nutrition)
 graph.add_node("recovery", recovery)
 graph.add_node("human_review", human_review)
-graph.add_node("fitness_tool", ToolNode(fitness_tools))
-graph.add_node("nutrition_tool", ToolNode(nutrition_tools))
-graph.add_node("recovery_tool", ToolNode(recovery_tools))
+graph.add_node("fitness_tools", ToolNode(fitness_tools))
+graph.add_node("nutrition_tools", ToolNode(nutrition_tools))
+graph.add_node("recovery_tools", ToolNode(recovery_tools))
 
 graph.set_entry_point("coordinator")
 graph.add_conditional_edges("coordinator", lambda state: state["next"],
@@ -138,23 +138,23 @@ graph.add_conditional_edges("coordinator", lambda state: state["next"],
 
 graph.add_conditional_edges("fitness", tools_condition,
     {
-        "tools": "fitness_tool",
+        "tools": "fitness_tools",
         END: "coordinator"
     })
 graph.add_conditional_edges("nutrition", tools_condition,
     {
-        "tools": "nutrition_tool",
+        "tools": "nutrition_tools",
         END: "coordinator"
     })
 graph.add_conditional_edges("recovery", tools_condition,
     {
-        "tools": "recovery_tool",
+        "tools": "recovery_tools",
         END: "coordinator"
     })
 
-graph.add_edge("fitness_tool", "fitness")
-graph.add_edge("nutrition_tool", "nutrition")
-graph.add_edge("recovery_tool", "recovery")
+graph.add_edge("fitness_tools", "fitness")
+graph.add_edge("nutrition_tools", "nutrition")
+graph.add_edge("recovery_tools", "recovery")
 graph.add_edge("human_review", END)
 
 memory = InMemorySaver()
@@ -165,50 +165,50 @@ app = graph.compile(
 
 app.get_graph().draw_mermaid_png(output_file_path = img_path)
 
-# config = {"configurable": {"thread_id": "wellness_session_1"}}
-# initial_input = WellnessState(
-#     {
-#         "messages": [HumanMessage(content="I want to improve my fitness.I'm 70kg and 1.75m tall. " \
-#         "Also need advice on recovery. I only sleep 5 hours a night.")],
-#         "user_info": {"age": 30, "activity_level": "low", "goal": "gain strength"},
-#         "visited_nodes": [],
-#     }
-# )
+config = {"configurable": {"thread_id": "wellness_session_1"}}
+initial_input = WellnessState(
+    {
+        "messages": [HumanMessage(content="I want to improve my fitness.I'm 70kg and 1.75m tall. " \
+        "Also need advice on recovery. I only sleep 5 hours a night.")],
+        "user_info": {"age": 30, "activity_level": "low", "goal": "gain strength"},
+        "visited_nodes": [],
+    }
+)
 
-# inputs = initial_input 
+inputs = initial_input 
 
-# while True:
-#     # Run the graph until it finishes or hits an interrupt
-#     for event in app.stream(inputs, config):
-#         for node, values in event.items():
-#             print(f"\n--- Finished Node: {node} ---")
+while True:
+    # Run the graph until it finishes or hits an interrupt
+    for event in app.stream(inputs, config):
+        for node, values in event.items():
+            print(f"\n--- Finished Node: {node} ---")
     
-#     # 2. Check the state after the stream finishes
-#     snapshot = app.get_state(config)
+    # 2. Check the state after the stream finishes
+    snapshot = app.get_state(config)
     
-#     # If snapshot.next is not empty, the graph is paused at a node
-#     if snapshot.next:
-#         current_node = snapshot.next[0]
-#         print(f"\n[INTERRUPT] The graph is paused at: {current_node}")
+    # If snapshot.next is not empty, the graph is paused at a node
+    if snapshot.next:
+        current_node = snapshot.next[0]
+        print(f"\n[INTERRUPT] The graph is paused at: {current_node}")
         
-#         if current_node == "human_review":
-#             print("Action Required: A human specialist must review the safety of this plan.")
-#             user_approval = input("Type 'proceed' to clear this user for advice, or 'stop': ")
+        if current_node == "human_review":
+            print("Action Required: A human specialist must review the safety of this plan.")
+            user_approval = input("Type 'proceed' to clear this user for advice, or 'stop': ")
             
-#             if user_approval.lower() == "proceed":
-#                 # 3. To resume, we update the state to show a human has looked at it
-#                 app.update_state(
-#                     config, 
-#                     {"messages": [HumanMessage(content="Human Review: Safety check passed.")]}, 
-#                     as_node="human_review"
-#                 )
-#                 # Set inputs to None so the graph continues from where it left off
-#                 inputs = None 
-#                 continue 
-#             else:
-#                 print("Session terminated by human.")
-#                 break
-#     else:
-#         # If snapshot.next is empty, the graph reached END
-#         print("\n--- Graph reached END ---")
-#         break
+            if user_approval.lower() == "proceed":
+                # 3. To resume, we update the state to show a human has looked at it
+                app.update_state(
+                    config, 
+                    {"messages": [HumanMessage(content="Human Review: Safety check passed.")]}, 
+                    as_node="human_review"
+                )
+                # Set inputs to None so the graph continues from where it left off
+                inputs = None 
+                continue 
+            else:
+                print("Session terminated by human.")
+                break
+    else:
+        # If snapshot.next is empty, the graph reached END
+        print("\n--- Graph reached END ---")
+        break
